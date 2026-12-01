@@ -3,10 +3,10 @@
 from datetime import timedelta
 from typing import Dict, List
 
-from app import analysis_service
+from app.service import analysis
 from app.db import Session, Workout, get_db
 from app.models import WorkoutBatchCreate, WorkoutCreate
-from app.session_service import resolve_session_for_logging
+from app.service.session import resolve_session_for_logging
 from app.timeutil import local_day, next_day_start_utc, day_start_utc, resolve_tz
 
 _db = get_db()
@@ -195,7 +195,7 @@ def get_latest_workout(user_id: int, tz_name: str = "UTC") -> Dict:
             )
             .all()
         )
-        progress = analysis_service.calculate_progress_per_exercise(history, tz_name)
+        progress = analysis.calculate_progress_per_exercise(history, tz_name)
         for name, group in groups.items():
             group["change_pct"] = progress.get(name, {}).get("change_pct")
         return {

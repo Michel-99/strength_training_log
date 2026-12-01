@@ -1,7 +1,7 @@
 """Session entity operations: find-or-create per local day, current session, feedback.
 
 This module owns the canonical "latest session of the current local day"
-find-or-create logic. `log_service` uses the same `resolve_session_for_logging`
+find-or-create logic. `service.log` uses the same `resolve_session_for_logging`
 when attaching workout rows, so feedback always lands on the session the next
 batch will attach to.
 """

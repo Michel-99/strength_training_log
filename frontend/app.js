@@ -407,6 +407,7 @@ async function saveFeedback() {
         const data = await response.json();
         if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Invalid feedback');
         renderSessionStatus(data);
+        await fetchWorkouts(true);
         showMessage('Feedback saved.', false);
     } catch (error) {
         showMessage(error.message || 'Failed to save feedback.', true);
