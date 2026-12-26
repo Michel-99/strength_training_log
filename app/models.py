@@ -3,7 +3,6 @@ from typing import List
 from pydantic import BaseModel, Field, computed_field
 from pydantic import AliasChoices
 
-
 # --- Pydantic Data Models (for validation) ---
 
 
@@ -167,6 +166,16 @@ class OverviewData(BaseModel):
     days: List[OverviewDay]
     summary: OverviewSummary
     has_polar_data: bool
+
+
+class DayHrHrv(BaseModel):
+    avg_heart_rate: float | None = None
+    avg_hrv: float | None = None
+
+
+class Daylirec(BaseModel):
+    hr: List[DayHrHrv]
+    days_since_last_workout: int | None = None
 
 
 class AuthRegister(BaseModel):

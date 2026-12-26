@@ -1,9 +1,9 @@
 """Overview page: strength, endurance and recovery side by side."""
 
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Dict, List, Optional
 
-from app.db import PolarExercise, PolarRecovery, PolarSleep, Workout, get_db
+from app.db import PolarExercise, PolarRecovery, PolarSleep, Session, Workout, get_db
 from app.timeutil import day_start_utc, local_day, resolve_tz, today_local
 
 _db = get_db()
@@ -111,3 +111,51 @@ def get_overview(user_id: int, days: int = 30, tz_name: str = "UTC") -> Dict:
             d["endurance_minutes"] or d["ans_charge"] is not None for d in day_list
         ),
     }
+
+
+def get_HR_HRV_day(user_id: int, day: date | None = None, tz_name: str = "UTC") -> Dict:
+    """Returns HR and HRV data for a single day."""
+    tz = resolve_tz(tz_name)
+    start_dt = day_start_utc(day, tz)
+    end_dt = start_dt + timedelta(days=1)
+
+    session = _db.get_session()
+    try:
+
+        hrv_data = (
+            session.query(PolarRecovery)
+            .filter(
+                PolarRecovery.user_id == user_id,
+                PolarRecovery.day == day,
+            )
+            .first()
+        )
+    finally:
+        session.close()
+
+    return {
+        "hrv_data": {
+            "avg_hrv": hrv_data.avg_hrv if hrv_data else None,
+            "avg_heart_rate": hrv_data.avg_heart_rate if hrv_data else None,
+        },
+    }
+
+
+def days_since_last_workout(user_id: int) -> Optional[int]:
+    """Returns the number of days since the last workout, or None if no workouts exist."""
+    session = _db.get_session()
+    try:
+        last_workout = (
+            session.query(Session)
+            .filter(Session.user_id == user_id)
+            .order_by(Session.created_at.desc())
+            .first()
+        )
+        if last_workout:
+            last_workout_day = local_day(last_workout.created_at, resolve_tz("UTC"))
+            today = today_local(resolve_tz("UTC"))
+            return (today - last_workout_day).days
+        else:
+            return None
+    finally:
+        session.close()
