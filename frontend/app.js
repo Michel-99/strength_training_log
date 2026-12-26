@@ -828,10 +828,9 @@ function drawMiniChart(svgEl, days, accessor, { type, color, unit, symmetric = f
 function renderOverviewTiles(summary) {
     const num = (value) => (value === null ? '\u2013' : value);
     const tiles = [
-        ['Strength', `${summary.strength_sessions}`,
-            `sessions \u00b7 ${summary.strength_volume_kg.toLocaleString()} kg`],
-        ['Endurance', `${summary.endurance_hours.toFixed(1)} h`, `${summary.endurance_km.toFixed(1)} km`],
-        ['Recovery', num(summary.avg_ans_charge), `ANS charge \u00b7 sleep ${num(summary.avg_sleep_score)}`]
+        ['Heart Rate', `${summary.avg_heart_rate}`],
+        ['HRV', `${summary.avg_hrv}`],
+        ['Days Since Last Workout', num(summary.days_since_last_workout)]
     ];
     document.getElementById('overview-tiles').innerHTML = tiles.map(([title, big, small]) => `
         <div class="chart-box" style="padding:0.75rem">
@@ -849,12 +848,10 @@ async function loadOverview() {
         if (!response.ok) throw new Error();
         const days = data.days;
         renderOverviewTiles(data.summary);
-        drawMiniChart(document.getElementById('ov-strength'), days, (d) => d.strength_volume,
-            { type: 'bar', color: '#6366F1', unit: 'kg' });
-        drawMiniChart(document.getElementById('ov-endurance'), days, (d) => d.endurance_minutes,
+        drawMiniChart(document.getElementById('heart-rate'), days, (d) => d.avg_heart_rate, { type: 'bar', color: '#EF4444', unit: 'bpm' });
+        drawMiniChart(document.getElementById('hrv'), days, (d) => d.avg_hrv,
             { type: 'bar', color: '#F59E0B', unit: 'min' });
-        drawMiniChart(document.getElementById('ov-recovery'), days, (d) => d.ans_charge,
-            { type: 'line', color: '#34D399', unit: '', symmetric: true });
+        drawMiniChart(document.getElementById('workouts'), days, (d) => d.workouts, { type: 'bar', color: '#6366F1', unit: 'sessions' });
         document.getElementById('overview-hint').textContent = data.has_polar_data
             ? ''
             : 'No Polar data yet. Connect Polar above to see endurance and recovery.';
