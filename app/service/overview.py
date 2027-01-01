@@ -1,10 +1,17 @@
-"""Overview page: strength, endurance and recovery side by side."""
+"""Overview page: summary tiles plus a month calendar of session days."""
 
+from calendar import monthrange
 from datetime import date, timedelta
 from typing import Dict, List, Optional
 
 from app.db import PolarExercise, PolarRecovery, PolarSleep, Session, Workout, get_db
-from app.timeutil import day_start_utc, local_day, resolve_tz, today_local
+from app.timeutil import (
+    day_start_utc,
+    local_day,
+    next_day_start_utc,
+    resolve_tz,
+    today_local,
+)
 
 _db = get_db()
 
@@ -113,21 +120,53 @@ def get_overview(user_id: int, days: int = 30, tz_name: str = "UTC") -> Dict:
     }
 
 
-def get_HR_HRV_day(user_id: int, day: date | None = None, tz_name: str = "UTC") -> Dict:
-    """Returns HR and HRV data for a single day."""
+def get_calendar_month(user_id: int, year: int, month: int, tz_name: str = "UTC") -> Dict:
+    """Session count per local day for one whole calendar month.
+
+    A day counts as a session day when at least one Session row starts on it
+    (local time); multiple sessions on one day increment the count.
+    """
     tz = resolve_tz(tz_name)
-    start_dt = day_start_utc(day, tz)
-    end_dt = start_dt + timedelta(days=1)
+    first = date(year, month, 1)
+    last = date(year, month, monthrange(year, month)[1])
+    rows = {
+        (first + timedelta(days=i)).isoformat(): {
+            "date": (first + timedelta(days=i)).isoformat(),
+            "sessions": 0,
+        }
+        for i in range((last - first).days + 1)
+    }
 
     session = _db.get_session()
     try:
-
-        hrv_data = (
-            session.query(PolarRecovery)
+        for s in (
+            session.query(Session)
             .filter(
-                PolarRecovery.user_id == user_id,
-                PolarRecovery.day == day,
+                Session.user_id == user_id,
+                Session.start_time >= day_start_utc(first, tz),
+                Session.start_time < next_day_start_utc(last, tz),
             )
+            .all()
+        ):
+            day = rows.get(local_day(s.start_time, tz).isoformat())
+            if day:
+                day["sessions"] += 1
+    finally:
+        session.close()
+
+    return {"year": year, "month": month, "days": list(rows.values())}
+
+
+def get_HR_HRV_day(user_id: int, tz_name: str = "UTC") -> Dict:
+    """Today's sleep-time HR and HRV from Polar Nightly Recharge (local day)."""
+    tz = resolve_tz(tz_name)
+    today = today_local(tz)
+
+    session = _db.get_session()
+    try:
+        row = (
+            session.query(PolarRecovery)
+            .filter(PolarRecovery.user_id == user_id, PolarRecovery.day == today)
             .first()
         )
     finally:
@@ -135,27 +174,25 @@ def get_HR_HRV_day(user_id: int, day: date | None = None, tz_name: str = "UTC") 
 
     return {
         "hrv_data": {
-            "avg_hrv": hrv_data.avg_hrv if hrv_data else None,
-            "avg_heart_rate": hrv_data.avg_heart_rate if hrv_data else None,
-        },
+            "avg_heart_rate": row.avg_heart_rate if row else None,
+            "avg_hrv": row.avg_hrv if row else None,
+        }
     }
 
 
-def days_since_last_workout(user_id: int) -> Optional[int]:
-    """Returns the number of days since the last workout, or None if no workouts exist."""
+def get_days_since_last_workout(user_id: int, tz_name: str = "UTC") -> Optional[int]:
+    """Days since the last session's local day, or None if no sessions exist."""
+    tz = resolve_tz(tz_name)
     session = _db.get_session()
     try:
-        last_workout = (
+        last = (
             session.query(Session)
             .filter(Session.user_id == user_id)
             .order_by(Session.created_at.desc())
             .first()
         )
-        if last_workout:
-            last_workout_day = local_day(last_workout.created_at, resolve_tz("UTC"))
-            today = today_local(resolve_tz("UTC"))
-            return (today - last_workout_day).days
-        else:
+        if not last:
             return None
+        return (today_local(tz) - local_day(last.created_at, tz)).days
     finally:
         session.close()

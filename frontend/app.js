@@ -762,75 +762,93 @@ function handlePolarRedirect() {
 polarConnectBtn.addEventListener('click', connectPolar);
 polarSyncBtn.addEventListener('click', syncPolar);
 
-let overviewDays = 14;
+// --- Overview calendar ---------------------------------------------------
+// Day strings ('YYYY-MM-DD') are parsed/formatted as UTC; "today" is taken in
+// the browser's local time zone.
+const parseDay = (iso) => new Date(iso + 'T00:00:00Z');
+const utcISO = (d) => d.toISOString().slice(0, 10);
+const localISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-function drawMiniChart(svgEl, days, accessor, { type, color, unit, symmetric = false }) {
-    const svg = d3.select(svgEl);
-    svg.selectAll('*').remove();
-    const width = Math.max(300, Math.floor(svgEl.getBoundingClientRect().width || 300));
-    const height = 150;
-    const margin = { top: 8, right: 8, bottom: 22, left: 40 };
-    svg.attr('viewBox', `0 0 ${width} ${height}`).attr('preserveAspectRatio', 'xMidYMid meet');
+const calNow = new Date();
+let calYear = calNow.getFullYear();
+let calMonth = calNow.getMonth() + 1; // 1-12
 
-    const values = days.map(accessor);
-    if (!values.some((v) => v !== null && v !== 0)) {
-        svg.append('text').attr('x', width / 2).attr('y', height / 2)
-            .attr('text-anchor', 'middle').attr('fill', '#64748b').attr('font-size', 12)
-            .text('No data in this period.');
-        return;
+function renderCalendar(year, month, days) {
+    const container = document.getElementById('overview-calendar');
+    container.innerHTML = '';
+    document.getElementById('cal-month-label').textContent =
+        new Date(year, month - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+
+    const byDate = Object.fromEntries(days.map((d) => [d.date, d]));
+    const first = parseDay(days[0].date);
+    const last = parseDay(days[days.length - 1].date);
+    const todayStr = localISO(new Date());
+
+    // pad to whole weeks (Monday start) so the grid always shows full weeks
+    const start = new Date(first);
+    start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
+    const end = new Date(last);
+    end.setUTCDate(end.getUTCDate() + (6 - ((end.getUTCDay() + 6) % 7)));
+
+    const grid = document.createElement('div');
+    grid.className = 'cal-grid';
+    ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].forEach((dow) => {
+        const el = document.createElement('div');
+        el.className = 'cal-dow';
+        el.textContent = dow;
+        grid.appendChild(el);
+    });
+
+    for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
+        const iso = utcISO(d);
+        const day = byDate[iso];
+        const cell = document.createElement('div');
+        cell.className = 'cal-cell'
+            + (day ? ' in-range' : '')
+            + (day && day.sessions > 0 ? ' session' : '')
+            + (iso === todayStr ? ' today' : '');
+        const num = document.createElement('span');
+        num.className = 'num';
+        num.textContent = d.getUTCDate();
+        cell.appendChild(num);
+        if (day && day.sessions > 0) {
+            cell.title = `${iso}: ${day.sessions} session${day.sessions > 1 ? 's' : ''}`;
+        } else if (day) {
+            cell.title = iso;
+        }
+        grid.appendChild(cell);
     }
+    container.appendChild(grid);
+}
 
-    const x = d3.scaleBand().domain(days.map((d) => d.date))
-        .range([margin.left, width - margin.right]).padding(0.25);
-    const extent = d3.extent(values.filter((v) => v !== null));
-    const max = Math.max(Math.abs(extent[0]), Math.abs(extent[1]), 1);
-    const y = d3.scaleLinear()
-        .domain(symmetric ? [-max * 1.1, max * 1.1] : [0, max * 1.1])
-        .nice().range([height - margin.bottom, margin.top]);
-
-    const parse = d3.timeParse('%Y-%m-%d');
-    const fmt = d3.timeFormat('%b %d');
-    const step = Math.ceil(days.length / 5);
-    const axisStyle = (g) => g
-        .call((sel) => sel.selectAll('text').attr('fill', '#94a3b8'))
-        .call((sel) => sel.selectAll('line,path').attr('stroke', '#475569'));
-
-    svg.append('g').attr('transform', `translate(0,${height - margin.bottom})`)
-        .call(d3.axisBottom(x).tickValues(x.domain().filter((_, i) => i % step === 0))
-            .tickFormat((d) => fmt(parse(d))).tickSizeOuter(0))
-        .call(axisStyle);
-    svg.append('g').attr('transform', `translate(${margin.left},0)`)
-        .call(d3.axisLeft(y).ticks(4).tickSizeOuter(0))
-        .call(axisStyle);
-    if (symmetric) {
-        svg.append('line').attr('x1', margin.left).attr('x2', width - margin.right)
-            .attr('y1', y(0)).attr('y2', y(0)).attr('stroke', '#475569').attr('stroke-dasharray', '3 3');
-    }
-
-    const points = days.map((d, i) => ({ date: d.date, value: values[i] }));
-    if (type === 'bar') {
-        svg.selectAll('rect').data(points.filter((p) => p.value)).enter().append('rect')
-            .attr('x', (p) => x(p.date)).attr('y', (p) => y(p.value))
-            .attr('width', x.bandwidth()).attr('height', (p) => y(0) - y(p.value))
-            .attr('fill', color).attr('rx', 2)
-            .append('title').text((p) => `${p.date}: ${Math.round(p.value)} ${unit}`);
-    } else {
-        const cx = (p) => x(p.date) + x.bandwidth() / 2;
-        svg.append('path').datum(points)
-            .attr('fill', 'none').attr('stroke', color).attr('stroke-width', 2)
-            .attr('d', d3.line().defined((p) => p.value !== null).x(cx).y((p) => y(p.value)));
-        svg.selectAll('circle').data(points.filter((p) => p.value !== null)).enter().append('circle')
-            .attr('cx', cx).attr('cy', (p) => y(p.value)).attr('r', 3).attr('fill', color)
-            .append('title').text((p) => `${p.date}: ${p.value} ${unit}`);
+async function loadCalendar() {
+    if (isOffline) return;
+    try {
+        const response = await apiFetch(`/overview/calendar?year=${calYear}&month=${calMonth}&${tzQuery}`);
+        const data = await response.json();
+        if (!response.ok) throw new Error();
+        renderCalendar(data.year, data.month, data.days);
+    } catch {
+        showMessage('Failed to load calendar.', true);
     }
 }
 
-function renderOverviewTiles(summary) {
-    const num = (value) => (value === null ? '\u2013' : value);
+function shiftMonth(delta) {
+    const d = new Date(calYear, calMonth - 1 + delta, 1);
+    calYear = d.getFullYear();
+    calMonth = d.getMonth() + 1;
+    loadCalendar();
+}
+
+document.getElementById('cal-prev').addEventListener('click', () => shiftMonth(-1));
+document.getElementById('cal-next').addEventListener('click', () => shiftMonth(1));
+
+function renderOverviewTiles(report) {
+    const num = (value) => (value === null || value === undefined ? '\u2013' : value);
     const tiles = [
-        ['Heart Rate', `${summary.avg_heart_rate}`],
-        ['HRV', `${summary.avg_hrv}`],
-        ['Days Since Last Workout', num(summary.days_since_last_workout)]
+        ['Heart Rate', `${num(report.hrv_data.avg_heart_rate)} bpm`, 'sleep avg'],
+        ['HRV', `${num(report.hrv_data.avg_hrv)} ms`, 'sleep avg'],
+        ['Days Since Last Workout', num(report.days_since_last_workout)]
     ];
     document.getElementById('overview-tiles').innerHTML = tiles.map(([title, big, small]) => `
         <div class="chart-box" style="padding:0.75rem">
@@ -843,37 +861,22 @@ function renderOverviewTiles(summary) {
 async function loadOverview() {
     if (isOffline) return;
     try {
-        const response = await apiFetch(`/overview?days=${overviewDays}&${tzQuery}`);
-        const data = await response.json();
-        if (!response.ok) throw new Error();
-        const days = data.days;
-        renderOverviewTiles(data.summary);
-        drawMiniChart(document.getElementById('heart-rate'), days, (d) => d.avg_heart_rate, { type: 'bar', color: '#EF4444', unit: 'bpm' });
-        drawMiniChart(document.getElementById('hrv'), days, (d) => d.avg_hrv,
-            { type: 'bar', color: '#F59E0B', unit: 'min' });
-        drawMiniChart(document.getElementById('workouts'), days, (d) => d.workouts, { type: 'bar', color: '#6366F1', unit: 'sessions' });
-        document.getElementById('overview-hint').textContent = data.has_polar_data
+        const [reportRes, overviewRes] = await Promise.all([
+            apiFetch(`/overview/summary?${tzQuery}`),
+            apiFetch(`/overview?days=30&${tzQuery}`)
+        ]);
+        const report = await reportRes.json();
+        const overview = await overviewRes.json();
+        if (!reportRes.ok || !overviewRes.ok) throw new Error();
+        renderOverviewTiles(report);
+        document.getElementById('overview-hint').textContent = overview.has_polar_data
             ? ''
-            : 'No Polar data yet. Connect Polar above to see endurance and recovery.';
+            : 'No Polar data yet. Connect Polar above to see sleep HR and HRV.';
     } catch {
         showMessage('Failed to load overview.', true);
     }
+    loadCalendar();
 }
-
-function updateOverviewRangeButtons() {
-    document.querySelectorAll('#overview-range .range-btn').forEach((btn) => {
-        btn.classList.toggle('active', Number(btn.dataset.days) === overviewDays);
-    });
-}
-
-document.querySelectorAll('#overview-range .range-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-        overviewDays = Number(btn.dataset.days);
-        updateOverviewRangeButtons();
-        loadOverview();
-    });
-});
-updateOverviewRangeButtons();
 
 function escapeHtml(text) {
     const el = document.createElement('div');
