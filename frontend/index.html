@@ -12,7 +12,7 @@
 
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
-    <link rel="stylesheet" href="/styles.css?v=20261119">
+    <link rel="stylesheet" href="/styles.css?v=20261231">
 </head>
 
 <body class="text-slate-100 min-h-screen antialiased">
@@ -31,21 +31,18 @@
                 <form id="auth-form" class="space-y-4">
                     <div>
                         <label for="auth-email" class="block text-xs font-medium text-slate-300 mb-1">Email</label>
-                        <input id="auth-email" type="email" required
-                            class="form-input w-full"
+                        <input id="auth-email" type="email" required class="form-input w-full"
                             placeholder="you@example.com">
                     </div>
                     <div>
-                        <label for="auth-password" class="block text-xs font-medium text-slate-300 mb-1">Password</label>
-                        <input id="auth-password" type="password" minlength="8" required
-                            class="form-input w-full"
+                        <label for="auth-password"
+                            class="block text-xs font-medium text-slate-300 mb-1">Password</label>
+                        <input id="auth-password" type="password" minlength="8" required class="form-input w-full"
                             placeholder="At least 8 characters">
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <button id="register-btn" type="button"
-                            class="w-full btn-secondary">Register</button>
-                        <button id="login-btn" type="submit"
-                            class="w-full btn-primary">Login</button>
+                        <button id="register-btn" type="button" class="w-full btn-secondary">Register</button>
+                        <button id="login-btn" type="submit" class="w-full btn-primary">Login</button>
                     </div>
                 </form>
             </div>
@@ -65,11 +62,6 @@
             <section id="view-overview">
                 <div class="pagehead">
                     <h2 class="text-xl font-bold text-white">Overview</h2>
-                    <div id="overview-range" class="segmented">
-                        <button type="button" data-days="7" class="range-btn">1 wk</button>
-                        <button type="button" data-days="14" class="range-btn">2 wk</button>
-                        <button type="button" data-days="90" class="range-btn">3 mo</button>
-                    </div>
                 </div>
 
                 <div id="polar-card" class="strip">
@@ -83,24 +75,27 @@
                     </div>
                 </div>
 
-                <div id="overview-tiles"></div>
+                <div id="overview-tiles">
+                </div>
 
-                <div class="ov-grid">
-                    <div class="chart-box">
-                        <p class="text-sm font-semibold text-white">Strength</p>
-                        <p class="text-xs text-slate-400 mb-1">Daily volume (kg)</p>
-                        <svg id="ov-strength" class="w-full" style="height:150px"></svg>
+                <div class="chart-box">
+                    <div class="flex items-center justify-between mb-1 gap-2">
+                        <div class="min-w-0">
+                            <p class="text-sm font-semibold text-white">Training calendar</p>
+                            <p id="cal-month-label" class="text-xs text-slate-400"></p>
+                        </div>
+                        <div class="flex items-center gap-2 flex-none">
+                            <div class="cal-legend text-xs text-slate-400">
+                                <span><span class="cal-swatch cal-swatch-session"></span>session</span>
+                                <span><span class="cal-swatch cal-swatch-today"></span>today</span>
+                            </div>
+                            <button type="button" id="cal-prev" class="btn-ghost text-lg leading-none px-2"
+                                aria-label="Previous month">&#8249;</button>
+                            <button type="button" id="cal-next" class="btn-ghost text-lg leading-none px-2"
+                                aria-label="Next month">&#8250;</button>
+                        </div>
                     </div>
-                    <div class="chart-box">
-                        <p class="text-sm font-semibold text-white">Endurance</p>
-                        <p class="text-xs text-slate-400 mb-1">Daily training time (min)</p>
-                        <svg id="ov-endurance" class="w-full" style="height:150px"></svg>
-                    </div>
-                    <div class="chart-box">
-                        <p class="text-sm font-semibold text-white">Recovery</p>
-                        <p class="text-xs text-slate-400 mb-1">Nightly ANS charge</p>
-                        <svg id="ov-recovery" class="w-full" style="height:150px"></svg>
-                    </div>
+                    <div id="overview-calendar"></div>
                 </div>
                 <p id="overview-hint" class="text-xs text-slate-400 mt-3"></p>
             </section>
@@ -130,20 +125,17 @@
                 <form id="log-form" class="card p-4 space-y-3">
                     <div>
                         <label for="exercise" class="block text-xs font-medium text-slate-300 mb-1">Exercise</label>
-                        <input type="text" id="exercise"
-                            class="form-input w-full"
-                            placeholder="e.g., Bench Press" required>
+                        <input type="text" id="exercise" class="form-input w-full" placeholder="e.g., Bench Press"
+                            required>
                     </div>
 
                     <div id="set-rows" class="space-y-3"></div>
 
-                    <button type="button" id="add-set-btn"
-                        class="add-set-btn w-full">
+                    <button type="button" id="add-set-btn" class="add-set-btn w-full">
                         + Add set
                     </button>
 
-                    <button type="submit" id="log-button"
-                        class="btn-primary w-full py-3">
+                    <button type="submit" id="log-button" class="btn-primary w-full py-3">
                         Log Workout
                     </button>
                 </form>
@@ -159,8 +151,8 @@
                         </div>
                         <div class="col-span-2">
                             <label for="session-notes" class="block text-xs text-slate-400 mb-1">Notes</label>
-                            <input type="text" id="session-notes" class="form-input w-full"
-                                maxlength="2000" placeholder="How did it feel?">
+                            <input type="text" id="session-notes" class="form-input w-full" maxlength="2000"
+                                placeholder="How did it feel?">
                         </div>
                     </div>
                     <button type="button" id="save-feedback-btn" class="btn-secondary text-sm mt-3">Save feedback
@@ -207,9 +199,9 @@
                     </div>
                 </div>
 
-                <label for="exercise-select" class="block text-xs font-medium text-slate-300 mb-1">Select exercise</label>
-                <select id="exercise-select"
-                    class="form-input w-full">
+                <label for="exercise-select" class="block text-xs font-medium text-slate-300 mb-1">Select
+                    exercise</label>
+                <select id="exercise-select" class="form-input w-full">
                     <option value="">Loading exercises...</option>
                 </select>
 
@@ -254,7 +246,7 @@
         class="hidden fixed bottom-4 right-4 bg-red-600 text-white py-3 px-5 rounded-xl shadow-xl z-50">
         <span id="message-text"></span>
     </div>
-    <script src="/app.js?v=20261011"></script>
+    <script src="/app.js?v=20261231"></script>
 </body>
 
 </html>

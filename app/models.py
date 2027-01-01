@@ -168,6 +168,19 @@ class OverviewData(BaseModel):
     has_polar_data: bool
 
 
+class CalendarDay(BaseModel):
+    date: str
+    sessions: int
+
+
+class CalendarMonth(BaseModel):
+    """Session counts per local day for one whole calendar month."""
+
+    year: int
+    month: int
+    days: List[CalendarDay]
+
+
 class DayHrHrv(BaseModel):
     avg_heart_rate: float | None = None
     avg_hrv: float | None = None
@@ -175,6 +188,13 @@ class DayHrHrv(BaseModel):
 
 class Daylirec(BaseModel):
     hr: List[DayHrHrv]
+    days_since_last_workout: int | None = None
+
+
+class OverviewDailyReport(BaseModel):
+    """Daily report: sleep-time HR/HRV (nightly recharge) and days since last session."""
+
+    hrv_data: DayHrHrv
     days_since_last_workout: int | None = None
 
 
